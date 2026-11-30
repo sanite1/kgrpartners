@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Plus, Pencil, ArrowUpDown, History, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -124,7 +125,7 @@ export default function Inventory() {
     pageSize,
     category: category === "all" ? undefined : category,
     lowStock: lowStock ? "true" : undefined,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const items = data?.data ?? [];
   const pagination = data?.pagination;

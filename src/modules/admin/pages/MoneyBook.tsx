@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useMemo, useState } from "react";
 import {
   ChevronLeft,
@@ -192,7 +193,7 @@ export default function MoneyBook() {
   } = useGetMoneyBookEntries(
     {
       month,
-      search: search || undefined,
+      search: useDebouncedValue(search) || undefined,
       type: typeFilter === "all" ? undefined : typeFilter,
       categoryId: categoryFilter || undefined,
     },

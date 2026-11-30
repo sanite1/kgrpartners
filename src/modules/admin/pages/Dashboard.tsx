@@ -38,7 +38,8 @@ const dayLabel = (iso: string) =>
 // bar labels: ₦663,750 reads as ₦664k so seven days fit side by side
 const fmtCompact = (raw: string | number) => {
   const n = Number(raw) || 0;
-  if (n >= 1_000_000) return `₦${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
+  if (n >= 1_000_000)
+    return `₦${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
   if (n >= 1_000) return `₦${Math.round(n / 1_000)}k`;
   return `₦${Math.round(n)}`;
 };
@@ -248,6 +249,9 @@ export default function Dashboard() {
   const isSecurity = role === "security";
   const showMoney = isManager || isCashier;
   const showOps = isManager || isStore;
+  // role decides the layout; tab access decides what may be fetched.
+  // A user whose access to a tab was removed would only get a 403.
+  const can = (m: Parameters<typeof hasModule>[1]) => hasModule(user, m);
 
   const { data, isLoading: summaryLoading } = useGetReceiptSummary(undefined, {
     enabled: showMoney,
@@ -271,24 +275,24 @@ export default function Dashboard() {
     useGetBatterySummary({ enabled: showOps });
   const { data: openRepairsData, isLoading: repairsLoading } = useGetRepairJobs(
     { status: "open", pageSize: 1 },
-    { enabled: showOps },
+    { enabled: showOps && can("repairs") },
   );
   const { data: pendingRequestsData, isLoading: requestsLoading } =
     useGetPartRequests(
       { status: "pending", pageSize: 1 },
-      { enabled: isManager || isStore },
+      { enabled: (isManager || isStore) && can("requests") },
     );
 
   // SECURITY: what is waiting at the gate and today's clearance sheet
   const { data: approvedPassesData, isLoading: passesLoading } =
     useGetGatePasses(
       { status: "approved", pageSize: 1 },
-      { enabled: isSecurity },
+      { enabled: isSecurity && can("gate_pass") },
     );
   const { data: securitySheetData, isLoading: sheetLoading } = useGetChecklist(
     "security",
     undefined,
-    { enabled: isSecurity },
+    { enabled: isSecurity && can("checklists") },
   );
   const sheetTotals = securitySheetData?.data?.totals;
 
@@ -299,7 +303,7 @@ export default function Dashboard() {
   // the to-do list ringing: dated items whose day has arrived
   const { data: todoData } = useGetTodos(
     { view: "attention", pageSize: 1 },
-    { enabled: isManager },
+    { enabled: isManager && can("todos") },
   );
   const todoCount = todoData?.counts?.attention ?? 0;
 
@@ -498,7 +502,9 @@ export default function Dashboard() {
               ) : (
                 <span className="text-[32px] font-extrabold leading-none text-neon">
                   {fmtNaira(
-                    isAdmin ? summary?.monthCollected : summary?.collectedAmount,
+                    isAdmin
+                      ? summary?.monthCollected
+                      : summary?.collectedAmount,
                   )}
                 </span>
               )}
@@ -526,7 +532,9 @@ export default function Dashboard() {
               ) : (
                 <span className="text-[24px] font-extrabold leading-none text-ink">
                   {fmtNaira(
-                    isAdmin ? summary?.collectedAmount : summary?.expectedAmount,
+                    isAdmin
+                      ? summary?.collectedAmount
+                      : summary?.expectedAmount,
                   )}
                 </span>
               )}
@@ -687,7 +695,10 @@ export default function Dashboard() {
                     (p as { repaid?: string }).repaid ?? "0",
                   );
                   return repaid > 0
-                    ? { text: `-${fmtCompact(repaid)}`, className: "text-blue-600" }
+                    ? {
+                        text: `-${fmtCompact(repaid)}`,
+                        className: "text-blue-600",
+                      }
                     : {
                         text: fmtCompact(p.collectedAmount),
                         className: "text-bark",

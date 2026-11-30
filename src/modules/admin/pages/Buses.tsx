@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Pencil, Search } from "lucide-react";
@@ -10,10 +11,7 @@ import BusForm from "../components/buses/BusForm";
 import Pagination from "../components/console/Pagination";
 import { DEFAULT_PAGE_SIZE } from "../components/console/paginationConfig";
 import { useGetBusPerformance } from "@/lib/network/api/bus.api";
-import type {
-  Bus,
-  PerformanceBand,
-} from "@/lib/network/types/bus.types";
+import type { Bus, PerformanceBand } from "@/lib/network/types/bus.types";
 import { useAuthStore } from "@/lib/network/stores/auth.store";
 import { canApprove } from "../permissions";
 import { cn, fmtNaira } from "@/lib/utils";
@@ -107,7 +105,7 @@ export default function Buses() {
   const { data, isLoading } = useGetBusPerformance({
     page,
     pageSize,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
     isActive: activeFilter === "all" ? undefined : activeFilter,
     from: from || undefined,
     to: to || undefined,
@@ -410,7 +408,9 @@ export default function Buses() {
                           {ordinal(bus.rank)}
                         </span>
                       ) : (
-                        <span className="text-[13px] font-semibold text-fog">-</span>
+                        <span className="text-[13px] font-semibold text-fog">
+                          -
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-4 text-[13.5px] font-bold tabular-nums text-bark">

@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Search, ShieldCheck } from "lucide-react";
@@ -68,7 +69,7 @@ export default function GatePassPage() {
     page,
     pageSize,
     status: status === "all" ? undefined : status,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const passes = data?.data ?? [];
   const pagination = data?.pagination;

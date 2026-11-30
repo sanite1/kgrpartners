@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Download, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -29,7 +30,7 @@ export default function PayPoint() {
   const [downloading, setDownloading] = useState(false);
 
   const { data: results, isFetching } = useGetReceipts(
-    { search: term, pageSize: 5 },
+    { search: useDebouncedValue(term), pageSize: 5 },
     { enabled: term.length > 0 },
   );
   const found = results?.data ?? [];

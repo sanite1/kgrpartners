@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Mail, Phone, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -71,7 +72,7 @@ export default function Partnerships() {
       pageSize,
       status: status === "all" ? undefined : status,
       kind: kind === "all" ? undefined : kind,
-      search: search || undefined,
+      search: useDebouncedValue(search) || undefined,
     },
     { enabled: canView },
   );

@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { History, Plus, Search, Trash2 } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -18,10 +19,7 @@ import {
   useUpdateTracker,
   useDeleteTracker,
 } from "@/lib/network/api/tracker.api";
-import type {
-  Tracker,
-  TrackerStatus,
-} from "@/lib/network/types/tracker.types";
+import type { Tracker, TrackerStatus } from "@/lib/network/types/tracker.types";
 import { useAuthStore } from "@/lib/network/stores/auth.store";
 import { isAdminRole } from "../permissions";
 import { cn, fmtDate, fmtTime } from "@/lib/utils";
@@ -167,13 +165,13 @@ export default function Trackers() {
     page,
     pageSize,
     status: statusFilter === "all" ? undefined : statusFilter,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const trackers = data?.data ?? [];
   const pagination = data?.pagination;
 
   const { data: busData } = useGetBuses(
-    { search: busSearch, isActive: "true", pageSize: 8 },
+    { search: useDebouncedValue(busSearch), isActive: "true", pageSize: 8 },
     { enabled: addOpen && busOpen },
   );
 
@@ -638,8 +636,8 @@ export default function Trackers() {
         title="Delete this tracker?"
         message={
           <>
-            Delete the tracker for <strong>{deleteFor?.busName}</strong> and
-            all its update history? This cannot be undone.
+            Delete the tracker for <strong>{deleteFor?.busName}</strong> and all
+            its update history? This cannot be undone.
           </>
         }
         confirmLabel="Yes, delete"

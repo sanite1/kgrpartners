@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import {
   Check,
@@ -140,7 +141,7 @@ export default function Purchases() {
     page,
     pageSize,
     status: statusFilter === "all" ? undefined : statusFilter,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const orders = data?.data ?? [];
   const counts = data?.counts;

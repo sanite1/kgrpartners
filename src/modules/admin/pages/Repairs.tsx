@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Check, Plus, Search, Trash2, X as XIcon } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -87,19 +88,19 @@ export default function Repairs() {
   const [addQty, setAddQty] = useState("1");
 
   const { data: busData } = useGetBuses(
-    { search: busSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(busSearch), isActive: "true", pageSize: 6 },
     { enabled: busOpen && !selectedBus },
   );
   const { data: batteryData } = useGetBatteries(
-    { search: batterySearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(batterySearch), isActive: "true", pageSize: 6 },
     { enabled: batteryOpen && !selectedBattery },
   );
   const { data: itemData } = useGetItems(
-    { search: itemSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(itemSearch), isActive: "true", pageSize: 6 },
     { enabled: itemOpen },
   );
   const { data: addItemData } = useGetItems(
-    { search: addItemSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(addItemSearch), isActive: "true", pageSize: 6 },
     { enabled: !!addPartFor && addItemOpen },
   );
 
@@ -107,7 +108,7 @@ export default function Repairs() {
     page,
     pageSize,
     status: status === "all" ? undefined : status,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const jobs = data?.data ?? [];
   const pagination = data?.pagination;

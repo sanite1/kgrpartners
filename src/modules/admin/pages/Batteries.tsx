@@ -1,12 +1,7 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  ChevronDown,
-  Pencil,
-  Plus,
-  Search,
-  TriangleAlert,
-} from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
 import BoltMark from "@/components/shared/BoltMark";
 import PageHead from "../components/console/PageHead";
@@ -187,7 +182,7 @@ export default function Batteries() {
     page,
     pageSize,
     status: statusFilter === "all" ? undefined : statusFilter,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
     isActive: "true",
   });
   const batteries = data?.data ?? [];
@@ -475,7 +470,16 @@ export default function Batteries() {
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-b border-line bg-haze">
-                  {["S/N", "BATTERY", "STATUS", "TRIPS TODAY", "TRIPS THIS MONTH", "LAST SEEN ON", "NOTES", "ACTIONS"].map((h) => (
+                  {[
+                    "S/N",
+                    "BATTERY",
+                    "STATUS",
+                    "TRIPS TODAY",
+                    "TRIPS THIS MONTH",
+                    "LAST SEEN ON",
+                    "NOTES",
+                    "ACTIONS",
+                  ].map((h) => (
                     <th
                       key={h}
                       className="whitespace-nowrap px-4 py-3 text-[11px] font-extrabold tracking-[1.5px] text-fog"
@@ -508,7 +512,10 @@ export default function Batteries() {
                           value={battery.status}
                           disabled={setStatus.isPending}
                           onChange={(e) =>
-                            quickStatus(battery, e.target.value as BatteryStatus)
+                            quickStatus(
+                              battery,
+                              e.target.value as BatteryStatus,
+                            )
                           }
                           className="cursor-pointer rounded-lg border border-line bg-white px-2.5 py-1.5 text-base font-bold text-bark transition-colors hover:border-brand-500 focus:border-brand-500 focus:outline-none sm:text-[12.5px]"
                         >
@@ -556,7 +563,8 @@ export default function Batteries() {
                             {battery.lastSeen.busName}
                           </span>
                           <span className="text-[10.5px] font-semibold text-fog">
-                            {battery.lastSeen.source} · {fmtDate(battery.lastSeen.date)}
+                            {battery.lastSeen.source} ·{" "}
+                            {fmtDate(battery.lastSeen.date)}
                           </span>
                         </div>
                       ) : (

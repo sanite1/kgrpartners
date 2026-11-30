@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Check, X as XIcon, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -71,11 +72,11 @@ export default function Requests() {
   const [declineNote, setDeclineNote] = useState("");
 
   const { data: busData } = useGetBuses(
-    { search: busSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(busSearch), isActive: "true", pageSize: 6 },
     { enabled: busOpen && !selectedBus },
   );
   const { data: itemData } = useGetItems(
-    { search: itemSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(itemSearch), isActive: "true", pageSize: 6 },
     { enabled: itemOpen && !selectedItem },
   );
 
@@ -83,7 +84,7 @@ export default function Requests() {
     page,
     pageSize,
     status: status === "all" ? undefined : status,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const requests = data?.data ?? [];
   const pagination = data?.pagination;
@@ -602,12 +603,15 @@ export default function Requests() {
             <strong>
               {approveFor?.itemName} × {approveFor?.quantity}
             </strong>{" "}
-            for <strong>{approveFor?.busNumber}</strong>? This deducts the
-            stock ({approveFor?.stock ? `${approveFor.stock.onHand} on hand` : "count unknown"}
+            for <strong>{approveFor?.busNumber}</strong>? This deducts the stock
+            (
+            {approveFor?.stock
+              ? `${approveFor.stock.onHand} on hand`
+              : "count unknown"}
             {approveFor?.warehouse && approveFor.warehouse.onHand > 0
               ? `, warehouse holds ${approveFor.warehouse.onHand} more`
-              : ""})
-            and books {fmtNaira(approveFor?.amount ?? "0")} as an expenditure.
+              : ""}
+            ) and books {fmtNaira(approveFor?.amount ?? "0")} as an expenditure.
           </>
         }
         confirmLabel="Yes, approve"

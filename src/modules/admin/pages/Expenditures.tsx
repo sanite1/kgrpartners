@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -118,16 +119,17 @@ export default function Expenditures() {
   const [error, setError] = useState("");
   const [deleteFor, setDeleteFor] = useState<Expenditure | null>(null);
 
+  const debouncedSearch = useDebouncedValue(search);
   const filters = useMemo(
     () => ({
       busId: busFilter?._id,
       categoryId: categoryFilter || undefined,
       from: from || undefined,
       to: to || undefined,
-      search: search || undefined,
+      search: debouncedSearch || undefined,
       status: statusFilter || undefined,
     }),
-    [busFilter, categoryFilter, from, to, search, statusFilter],
+    [busFilter, categoryFilter, from, to, debouncedSearch, statusFilter],
   );
 
   const { data: catData } = useGetExpenditureCategories({ enabled: canView });
@@ -145,11 +147,15 @@ export default function Expenditures() {
   const summary = summaryData?.data;
 
   const { data: formBusData } = useGetBuses(
-    { search: formBusSearch, isActive: "true", pageSize: 6 },
+    { search: useDebouncedValue(formBusSearch), isActive: "true", pageSize: 6 },
     { enabled: formBusOpen && !formBus },
   );
   const { data: filterBusData } = useGetBuses(
-    { search: busFilterSearch, isActive: "true", pageSize: 6 },
+    {
+      search: useDebouncedValue(busFilterSearch),
+      isActive: "true",
+      pageSize: 6,
+    },
     { enabled: busFilterOpen && !busFilter },
   );
 

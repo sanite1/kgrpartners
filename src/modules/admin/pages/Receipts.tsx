@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Printer, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -57,7 +58,7 @@ export default function Receipts() {
     pageSize,
     status: status === "all" ? undefined : status,
     date: date || undefined,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
 
   const receipts = data?.data ?? [];

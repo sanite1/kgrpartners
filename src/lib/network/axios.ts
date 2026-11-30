@@ -13,26 +13,53 @@ export const axios: AxiosInstance = Axios.create({
   headers: { "Content-Type": "application/json", Accept: "application/json" },
 });
 
-// Request interceptor: attach the JWT from localStorage
-axios.interceptors.request.use((config) => {
-  const token = localStorage.getItem("app_token");
-  if (token && config.headers) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-// Response interceptor: silent refresh on 401 (mutex-queued).
-// NO envelope unwrapping here.
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (err: unknown) => void;
-}> = [];
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach(({ resolve, reject }) =>
-    token ? resolve(token) : reject(error),
-  );
-  failedQueue = [];
+// ONE refresh at a time, shared by everyone who needs it. Used both
+// ahead of expiry (request interceptor) and after a 401 (response
+// interceptor), so a dashboard firing twelve requests never triggers
+// twelve failures followed by twelve retries.
+let refreshing: Promise<string> | null = null;
+const refreshAccessToken = (): Promise<string> => {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const refreshToken = localStorage.getItem("app_refresh_token");
+      if (!refreshToken) throw new Error("No refresh token");
+      // raw Axios: skip interceptors
+      const res = await Axios.post(
+        `${API_URL}/api/auth/refresh`,
+        { token: refreshToken },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+        },
+      );
+      const newAccessToken: string = res.data?.data?.accessToken;
+      if (!newAccessToken)
+        throw new Error("No accessToken in refresh response");
+      localStorage.setItem("app_token", newAccessToken);
+      // same user, new token: keep the query cache (setAuth would clear it)
+      useAuthStore.setState({ token: newAccessToken });
+      return newAccessToken;
+    })().finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
 };
+
+// seconds-since-epoch expiry read from the JWT payload; 0 when unreadable
+const tokenExpiry = (token: string): number => {
+  try {
+    const payload = token.split(".")[1];
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    return Number((JSON.parse(json) as { exp?: number }).exp) || 0;
+  } catch {
+    return 0;
+  }
+};
+const EXPIRY_MARGIN_S = 60;
+
 // 401s from these endpoints are credential failures, not expired sessions;
 // they must reach the caller instead of triggering the refresh flow
 const AUTH_PATHS = ["/api/auth/login", "/api/auth/refresh"];
@@ -51,6 +78,26 @@ const forceLogout = () => {
   }
 };
 
+// Request interceptor: attach the JWT, renewing it first when it is
+// about to expire so the request never goes out with a dead token
+axios.interceptors.request.use(async (config) => {
+  let token = localStorage.getItem("app_token");
+  if (token && !AUTH_PATHS.includes(config.url || "")) {
+    const exp = tokenExpiry(token);
+    if (exp && exp - Date.now() / 1000 < EXPIRY_MARGIN_S) {
+      try {
+        token = await refreshAccessToken();
+      } catch {
+        // fall through: the 401 path below decides whether to sign out
+      }
+    }
+  }
+  if (token && config.headers) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Response interceptor: silent refresh on 401, as a fallback.
+// NO envelope unwrapping here.
 axios.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -69,48 +116,18 @@ axios.interceptors.response.use(
         forceLogout();
       return Promise.reject(error);
     }
-    const refreshToken = localStorage.getItem("app_refresh_token");
-    if (!refreshToken) {
+    if (!localStorage.getItem("app_refresh_token")) {
       forceLogout();
       return Promise.reject(error);
     }
-    if (isRefreshing) {
-      return new Promise<string>((resolve, reject) =>
-        failedQueue.push({ resolve, reject }),
-      ).then((newToken) => {
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        return axios(originalRequest);
-      });
-    }
     originalRequest._retry = true;
-    isRefreshing = true;
     try {
-      // raw Axios: skip interceptors
-      const res = await Axios.post(
-        `${API_URL}/api/auth/refresh`,
-        { token: refreshToken },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-        },
-      );
-      const newAccessToken: string = res.data?.data?.accessToken;
-      if (!newAccessToken)
-        throw new Error("No accessToken in refresh response");
-      localStorage.setItem("app_token", newAccessToken);
-      const state = useAuthStore.getState();
-      if (state.user) state.setAuth(state.user, newAccessToken);
-      processQueue(null, newAccessToken);
+      const newAccessToken = await refreshAccessToken();
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       return axios(originalRequest);
     } catch (refreshError) {
-      processQueue(refreshError, null);
       forceLogout();
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   },
 );

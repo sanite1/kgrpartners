@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -76,8 +77,7 @@ export default function Hijet() {
 
   const [deleteFor, setDeleteFor] = useState<HijetEntry | null>(null);
 
-  const { data: summaryData, isLoading: summaryLoading } =
-    useGetHijetSummary();
+  const { data: summaryData, isLoading: summaryLoading } = useGetHijetSummary();
   const today = summaryData?.data?.today;
 
   const {
@@ -88,7 +88,7 @@ export default function Hijet() {
   } = useGetHijetEntries({
     page,
     pageSize,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const entries = data?.data ?? [];
   const pagination = data?.pagination;
@@ -162,7 +162,10 @@ export default function Hijet() {
             [today?.trips ?? 0, "TRIPS TODAY"],
           ] as const
         ).map(([count, label]) => (
-          <div key={label} className="rounded-2xl border border-line bg-white p-4">
+          <div
+            key={label}
+            className="rounded-2xl border border-line bg-white p-4"
+          >
             {summaryLoading ? (
               <Skeleton className="h-6 w-9" />
             ) : (
@@ -226,7 +229,10 @@ export default function Hijet() {
             </thead>
             <tbody>
               {entries.map((entry, i) => (
-                <tr key={entry._id} className="border-b border-line last:border-0">
+                <tr
+                  key={entry._id}
+                  className="border-b border-line last:border-0"
+                >
                   <td className="whitespace-nowrap px-4 py-3 text-[13px] font-bold tabular-nums text-fog">
                     {(page - 1) * pageSize + i + 1}
                   </td>
@@ -391,9 +397,7 @@ export default function Hijet() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() =>
-                    setTimeOfDay(timeOfDay === t.id ? null : t.id)
-                  }
+                  onClick={() => setTimeOfDay(timeOfDay === t.id ? null : t.id)}
                   className={cn(pickBtn(timeOfDay === t.id), "flex-1")}
                 >
                   {t.label}
@@ -476,8 +480,7 @@ export default function Hijet() {
           <>
             Remove <strong>{deleteFor?.batteryName}</strong> on{" "}
             <strong>{deleteFor?.vehicleName}</strong> (
-            {deleteFor ? fmtDate(deleteFor.date) : ""})? This cannot be
-            undone.
+            {deleteFor ? fmtDate(deleteFor.date) : ""})? This cannot be undone.
           </>
         }
         confirmLabel="Yes, remove"

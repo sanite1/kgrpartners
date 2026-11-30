@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Printer, Plus, RotateCcw, TriangleAlert } from "lucide-react";
@@ -64,13 +65,13 @@ export default function GenerateReceipt() {
   const price = priceData?.data ?? null;
 
   const { data: busData } = useGetBuses(
-    { search: busSearch, isActive: "true", pageSize: 8 },
+    { search: useDebouncedValue(busSearch), isActive: "true", pageSize: 8 },
     { enabled: busOpen && !selectedBus },
   );
   const busResults = busData?.data ?? [];
 
   const { data: batteryData } = useGetBatteries(
-    { search: batterySearch, isActive: "true", pageSize: 8 },
+    { search: useDebouncedValue(batterySearch), isActive: "true", pageSize: 8 },
     { enabled: batteryOpen && !batteryName },
   );
   const batteryResults = batteryData?.data ?? [];

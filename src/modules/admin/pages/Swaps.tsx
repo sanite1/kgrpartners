@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { ArrowLeftRight, Plus, Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -115,12 +116,12 @@ export default function Swaps() {
   const { data, isLoading } = useGetSwaps({
     page,
     pageSize,
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const swaps = data?.data ?? [];
 
   const { data: busData } = useGetBuses(
-    { search: busSearch, isActive: "true", pageSize: 8 },
+    { search: useDebouncedValue(busSearch), isActive: "true", pageSize: 8 },
     { enabled: busOpen && !bus },
   );
   const busResults = busData?.data ?? [];

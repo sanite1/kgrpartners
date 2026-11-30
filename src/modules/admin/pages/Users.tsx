@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Pencil, Plus, Search, UserCheck, UserX } from "lucide-react";
@@ -48,7 +49,7 @@ export default function Users() {
       page,
       pageSize,
       role: roleFilter === "all" ? undefined : roleFilter,
-      search: search || undefined,
+      search: useDebouncedValue(search) || undefined,
     },
     { enabled: isAdmin },
   );

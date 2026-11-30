@@ -1,3 +1,4 @@
+import { useDebouncedValue } from "@/lib/network/hooks/useDebouncedValue";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
@@ -44,7 +45,7 @@ export default function Nyp() {
     pageSize,
     status: "awaiting_payment",
     sort: "oldest",
-    search: search || undefined,
+    search: useDebouncedValue(search) || undefined,
   });
   const receipts = data?.data ?? [];
   const pagination = data?.pagination;
