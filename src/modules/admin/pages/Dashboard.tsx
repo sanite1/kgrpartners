@@ -4,27 +4,10 @@ import { Minus, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
 import PageMeta from "@/components/shared/PageMeta";
 import PageHead from "../components/console/PageHead";
 import Skeleton from "../components/console/Skeleton";
-import {
-  useGetReceiptSummary,
-  useGetOutstandingSummary,
-  useGetReceiptSeries,
-} from "@/lib/network/api/receipt.api";
-import { useGetBuses } from "@/lib/network/api/bus.api";
-import { useGetItems } from "@/lib/network/api/inventory.api";
-import {
-  useGetBatterySummary,
-  useGetIdleBatteries,
-} from "@/lib/network/api/battery.api";
-import { useGetRepairJobs } from "@/lib/network/api/repair.api";
-import { useGetPartRequests } from "@/lib/network/api/partRequest.api";
-import { useGetGatePasses } from "@/lib/network/api/gatePass.api";
-import { useGetChecklist } from "@/lib/network/api/checklist.api";
-import { useGetTodos } from "@/lib/network/api/todo.api";
+import { useGetReceiptSeries } from "@/lib/network/api/receipt.api";
 import type { ReceiptSeriesRange } from "@/lib/network/types/receipt.types";
-import {
-  useGetFinanceSeries,
-  useGetFinanceOverview,
-} from "@/lib/network/api/finance.api";
+import { useGetFinanceSeries } from "@/lib/network/api/finance.api";
+import { useGetDashboard } from "@/lib/network/api/dashboard.api";
 import { useAuthStore } from "@/lib/network/stores/auth.store";
 import { canApprove, isAdminRole } from "../permissions";
 import { hasModule } from "../access";
@@ -247,75 +230,43 @@ export default function Dashboard() {
   const [chartRange, setChartRange] = useState<ReceiptSeriesRange>("daily");
   const isStore = role === "storekeeper";
   const isSecurity = role === "security";
-  const showMoney = isManager || isCashier;
-  const showOps = isManager || isStore;
-  // role decides the layout; tab access decides what may be fetched.
-  // A user whose access to a tab was removed would only get a 403.
-  const can = (m: Parameters<typeof hasModule>[1]) => hasModule(user, m);
 
-  const { data, isLoading: summaryLoading } = useGetReceiptSummary(undefined, {
-    enabled: showMoney,
-  });
-  const summary = data?.data;
+  // ONE request carries the whole page. The server decides, section by
+  // section, what this user's role and tab access allow; anything else
+  // comes back null and renders as zero.
+  const { data: dashData, isLoading: dashLoading } = useGetDashboard();
+  const dash = dashData?.data;
+  const summary = dash?.summary ?? undefined;
+  const outstanding = dash?.outstanding ?? undefined;
+  const sheetTotals = dash?.sheetTotals ?? undefined;
+  const idleCount = dash?.idle?.count ?? 0;
+  const snoozedCount = dash?.idle?.snoozedCount ?? 0;
+  const todoCount = dash?.todoAttention ?? 0;
+  const batterySummary = dash?.batterySummary ?? undefined;
+  const summaryLoading = dashLoading;
+  const outstandingLoading = dashLoading;
+  const busesLoading = dashLoading;
+  const lowStockLoading = dashLoading;
+  const batteriesLoading = dashLoading;
+  const repairsLoading = dashLoading;
+  const requestsLoading = dashLoading;
+  const passesLoading = dashLoading;
+  const sheetLoading = dashLoading;
 
-  const { data: outstandingData, isLoading: outstandingLoading } =
-    useGetOutstandingSummary({ enabled: isManager });
-  const outstanding = outstandingData?.data;
-
-  const { data: busesData, isLoading: busesLoading } = useGetBuses(
-    { isActive: "true", pageSize: 1 },
-    { enabled: isManager },
-  );
-
-  const { data: lowStockData, isLoading: lowStockLoading } = useGetItems(
-    { lowStock: "true", isActive: "true", pageSize: 1 },
-    { enabled: showOps },
-  );
-  const { data: batterySummaryData, isLoading: batteriesLoading } =
-    useGetBatterySummary({ enabled: showOps });
-  const { data: openRepairsData, isLoading: repairsLoading } = useGetRepairJobs(
-    { status: "open", pageSize: 1 },
-    { enabled: showOps && can("repairs") },
-  );
-  const { data: pendingRequestsData, isLoading: requestsLoading } =
-    useGetPartRequests(
-      { status: "pending", pageSize: 1 },
-      { enabled: (isManager || isStore) && can("requests") },
-    );
-
-  // SECURITY: what is waiting at the gate and today's clearance sheet
-  const { data: approvedPassesData, isLoading: passesLoading } =
-    useGetGatePasses(
-      { status: "approved", pageSize: 1 },
-      { enabled: isSecurity && can("gate_pass") },
-    );
-  const { data: securitySheetData, isLoading: sheetLoading } = useGetChecklist(
-    "security",
-    undefined,
-    { enabled: isSecurity && can("checklists") },
-  );
-  const sheetTotals = securitySheetData?.data?.totals;
-
-  const { data: idleData } = useGetIdleBatteries({ enabled: isManager });
-  const idleCount = idleData?.data?.count ?? 0;
-  const snoozedCount = idleData?.data?.snoozedCount ?? 0;
-
-  // the to-do list ringing: dated items whose day has arrived
-  const { data: todoData } = useGetTodos(
-    { view: "attention", pageSize: 1 },
-    { enabled: isManager && can("todos") },
-  );
-  const todoCount = todoData?.counts?.attention ?? 0;
-
-  const batteryCounts = batterySummaryData?.data?.counts;
+  const batteryCounts = batterySummary?.counts;
   const series = summary?.series ?? [];
 
   // the admin chart at four zoom levels
-  const { data: seriesData, isLoading: seriesLoading } = useGetReceiptSeries(
+  // the default zoom rides on the dashboard call; only another zoom
+  // level costs a request of its own
+  const chartIsDefault = chartRange === "daily";
+  const { data: seriesData, isLoading: seriesFetching } = useGetReceiptSeries(
     chartRange,
-    { enabled: isAdmin },
+    { enabled: isAdmin && !chartIsDefault },
   );
-  const chartPoints = seriesData?.data?.buckets ?? [];
+  const seriesLoading = chartIsDefault ? dashLoading : seriesFetching;
+  const chartPoints =
+    (chartIsDefault ? dash?.receiptSeries : seriesData?.data)?.buckets ?? [];
   const CHART_TITLE: Record<ReceiptSeriesRange, string> = {
     daily: "LAST 7 DAYS",
     weekly: "LAST 8 WEEKS",
@@ -334,23 +285,27 @@ export default function Dashboard() {
   // the finance routes also require the module, so a narrowed admin
   // must not even ask
   const canFinance = isAdmin && hasModule(user, "finance");
-  const { data: financeSeriesData, isLoading: financeSeriesLoading } =
-    useGetFinanceSeries(financeRange, { enabled: canFinance });
-  const { data: financeOverviewData } = useGetFinanceOverview({
-    enabled: canFinance,
-  });
-  const financeVerdict = financeOverviewData?.data?.verdict;
-  const financeMonth = financeOverviewData?.data?.thisMonth;
-  const performancePoints = (financeSeriesData?.data?.performance ?? []).map(
-    (p) => ({
-      key: p.key,
-      label: p.label,
-      expectedAmount: p.costs,
-      collectedAmount: p.revenue,
-      profit: p.profit,
-    }),
-  );
-  const debtPoints = (financeSeriesData?.data?.debt ?? []).map((p) => ({
+  const financeIsDefault = financeRange === "monthly";
+  const { data: financeSeriesData, isLoading: financeSeriesFetching } =
+    useGetFinanceSeries(financeRange, {
+      enabled: canFinance && !financeIsDefault,
+    });
+  const financeSeriesLoading = financeIsDefault
+    ? dashLoading
+    : financeSeriesFetching;
+  const financeSeries = financeIsDefault
+    ? (dash?.financeSeries ?? undefined)
+    : financeSeriesData?.data;
+  const financeVerdict = dash?.financeOverview?.verdict;
+  const financeMonth = dash?.financeOverview?.thisMonth;
+  const performancePoints = (financeSeries?.performance ?? []).map((p) => ({
+    key: p.key,
+    label: p.label,
+    expectedAmount: p.costs,
+    collectedAmount: p.revenue,
+    profit: p.profit,
+  }));
+  const debtPoints = (financeSeries?.debt ?? []).map((p) => ({
     key: p.key,
     label: p.label,
     expectedAmount: "0",
@@ -404,27 +359,27 @@ export default function Dashboard() {
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <StatCell
         label="PENDING REQUESTS"
-        value={pendingRequestsData?.pagination?.totalItems ?? 0}
+        value={dash?.pendingRequests ?? 0}
         loading={requestsLoading}
         warn
         to="/requests"
       />
       <StatCell
         label="LOW STOCK ITEMS"
-        value={lowStockData?.pagination?.totalItems ?? 0}
+        value={dash?.lowStock ?? 0}
         loading={lowStockLoading}
         warn
         to="/inventory"
       />
       <StatCell
         label="OPEN REPAIRS"
-        value={openRepairsData?.pagination?.totalItems ?? 0}
+        value={dash?.openRepairs ?? 0}
         loading={repairsLoading}
         to="/repairs"
       />
       <StatCell
         label="BATTERIES ON BUSES TODAY"
-        value={batterySummaryData?.data?.onBus ?? 0}
+        value={batterySummary?.onBus ?? 0}
         loading={batteriesLoading}
         to="/batteries"
       />
@@ -556,12 +511,12 @@ export default function Dashboard() {
             />
             <StatCell
               label="ACTIVE BUSES"
-              value={busesData?.pagination?.totalItems ?? 0}
+              value={dash?.activeBuses ?? 0}
               loading={busesLoading}
             />
             <StatCell
               label="BATTERY FLEET"
-              value={batterySummaryData?.data?.total ?? 0}
+              value={batterySummary?.total ?? 0}
               loading={batteriesLoading}
             />
           </div>
@@ -804,7 +759,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCell
             label="PASSES AWAITING RELEASE"
-            value={approvedPassesData?.pagination?.totalItems ?? 0}
+            value={dash?.approvedPasses ?? 0}
             loading={passesLoading}
             warn
             to="/gate-pass"
@@ -857,14 +812,14 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCell
             label="PENDING REQUESTS"
-            value={pendingRequestsData?.pagination?.totalItems ?? 0}
+            value={dash?.pendingRequests ?? 0}
             loading={requestsLoading}
             warn
             to="/requests"
           />
           <StatCell
             label="LOW STOCK ITEMS"
-            value={lowStockData?.pagination?.totalItems ?? 0}
+            value={dash?.lowStock ?? 0}
             loading={lowStockLoading}
             warn
             to="/inventory"

@@ -6,6 +6,10 @@ import { NOTIFICATIONS_ENABLED } from "../notificationsFlag";
 // waiting for the five-minute poll. One small call per change.
 const mutationCache = new MutationCache({
   onSuccess: () => {
+    // the home page is one cached call now: mark it stale after any
+    // change so the next visit shows fresh numbers (no request is made
+    // unless the dashboard is on screen)
+    void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     if (!NOTIFICATIONS_ENABLED) return;
     void queryClient.invalidateQueries({ queryKey: ["notification-counts"] });
   },
